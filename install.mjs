@@ -1,3 +1,4 @@
+import { prepareLauncher } from './build.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,6 +12,7 @@ const bin = path.join(contents, 'MacOS')
 const marker = path.join(contents, 'Resources', 'pulse-launcher')
 if (fs.existsSync(app) && !fs.existsSync(marker)) throw Error('An unrelated app exists at ' + app)
 executable()
+prepareLauncher()
 fs.mkdirSync(bin, { recursive: true })
 fs.mkdirSync(path.dirname(marker), { recursive: true })
 // 记录本机 Node 和项目的位置，避免依赖 Finder 的 PATH
@@ -26,7 +28,7 @@ fs.writeFileSync(
 <key>CFBundleIdentifier</key><string>io.github.davebraid.codexpulse</string>
 <key>CFBundleName</key><string>Codex Pulse</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.1.0</string>
+<key>CFBundleShortVersionString</key><string>1.1.1</string>
 <key>LSUIElement</key><true/>
 </dict></plist>`,
 )

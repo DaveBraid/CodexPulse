@@ -1,3 +1,4 @@
+import { prepareLauncher } from './build.mjs'
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
@@ -17,7 +18,7 @@ export function executable() {
   throw new Error('Install the Codex desktop app under /Applications first.')
 }
 export function launch(args = []) {
-  const app = spawn(executable(), ['--remote-debugging-pipe', ...args], {
+  const app = spawn(prepareLauncher(), [executable(), '--remote-debugging-pipe', ...args], {
     stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
   })
   const pipe = new Pipe(app)
@@ -96,9 +97,28 @@ export async function connect(pipe, ready = () => {}) {
   await pipe.call('Target.setDiscoverTargets', { discover: true })
   return pages
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { pipe } = launch()
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // 启动组件不可用时保留官方客户端入口，避免重复接管。
+  const restore = () => {
+    console.error('Pulse unavailable. Opening the original client.')
+    spawn('/usr/bin/open', [executable().split('/Contents/')[0]], { stdio: 'ignore' })
+  }
+  let session
+  try {
+    session = launch()
+  } catch (error) {
+    console.error(error.message)
+    restore()
+    process.exitCode = 1
+  }
+  if (session) await run(session)
+}
+async function run({ app, pipe }) {
   let ready = false
+  app.once('error', restore)
+  app.once('exit', (code) => {
+    if (!ready && (code === 69 || code === 70)) restore()
+  })
   pipe.on('closed', () => {
     if (!ready) console.error('Quit the running Codex app first, then launch Codex Pulse.')
   })

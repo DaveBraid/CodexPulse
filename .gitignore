@@ -5,3 +5,5 @@ node_modules/
 *.jsonl
 .env*
 *.app/
+
+.build/

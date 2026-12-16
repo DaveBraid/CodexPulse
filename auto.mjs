@@ -1,3 +1,4 @@
+import { prepareLauncher } from './build.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,6 +24,7 @@ const stop = () => {
 switch (process.argv[2]) {
   case 'enable': {
     const target = executable()
+    prepareLauncher()
     fs.mkdirSync(dir,{recursive:true})
     fs.mkdirSync(path.dirname(plist),{recursive:true})
     // 编译完成后再替换旧版，用户登录时通过 launchd 启动。

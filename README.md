@@ -8,7 +8,7 @@
 
 ## 开始使用
 
-适用于 macOS，需已安装官方桌面客户端和 Node.js 22.13+。已在 Apple Silicon、Node 24 和客户端 26.1209.32027 上测试。使用系统自带的 /usr/bin/sqlite3，分词器已随源码提供。
+适用于 macOS，需已安装官方桌面客户端、Node.js 22.13+ 和 Xcode Command Line Tools。已在 Apple Silicon、Node 24 和客户端 26.1209.32027 上测试。使用系统自带的 /usr/bin/sqlite3，分词器已随源码提供。
 
 1. 等待正在运行的任务完成，按 ⌘Q 完全退出 Codex / ChatGPT。使用 Codex++ 的用户请先退出其管理器并关闭自动接管。两套增强程序不要同时加载。
 2. 在终端运行以下命令。无需 npm install。
@@ -59,6 +59,8 @@ open "$HOME/Applications/Codex Pulse.app"
 - 再次点击、点击外部或按 Esc 收起。系统开启「减少动态效果」时跳过展开动画。
 
 ## 统计口径与隐私
+
+首次启动会在项目的 `.build/` 下编译一个小型启动程序。它通过 macOS 的非公开接口 `responsibility_spawnattrs_setdisclaim` 让官方客户端自行承担权限请求。系统升级后若接口不可用，启动器会尝试打开原版客户端。切换版本后需完全退出并重新打开客户端，已授予的系统权限不会自动变化。Pulse 的统计功能无需本地网络权限。
 
 Pulse 用私有调试管道启动客户端，在 app://-/index.html 的隔离环境中运行底栏脚本。无需监听 TCP 端口，不改官方应用文件或请求，不上传日志。调试管道具备访问客户端页面的能力，请仅运行可信的本地代码。
 
