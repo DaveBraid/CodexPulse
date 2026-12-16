@@ -21,7 +21,22 @@ npm start
 
 3. 保持终端打开，进入一个已有用量记录的本地 Codex 会话。等待原生上下文圆环出现。新对话通常需要先完成一次请求。
 
-### 从 Dock 启动
+### 直接打开官方图标，自动加载 Pulse
+
+安装 Xcode Command Line Tools 后，在项目目录运行一次。此模式不需要单独安装 Pulse 启动器。
+
+```sh
+npm run auto:enable
+npm run auto:status
+```
+
+完全退出当前客户端后，照常从 Dock、访达或 Spotlight 打开官方应用即可。私有调试管道必须在进程启动时创建，因此冷启动会自动正常退出并重新打开一次，图标可能短暂跳动。已经打开的窗口不受安装影响。首次启动时携带的深链接可能丢失。
+
+自动模式安装一个用户级 LaunchAgent，登录时启动 Swift 监听器，空闲时等待系统事件。仅处理安装时指定路径的普通启动，跳过带额外参数的实例。退出遭拒或超时后不会强制关闭客户端。按住 Shift 直到窗口出现可临时跳过。更新 Node、移动项目或客户端改名后，重新执行启用命令。
+
+停用并移除自动启动项请运行 `npm run auto:disable`，再完全退出并重新打开客户端。
+
+### 手动启动器（可选）
 
 安装 Xcode Command Line Tools 后，在项目目录执行以下命令。
 
@@ -60,7 +75,7 @@ npm test
 npm run install:mac
 ```
 
-退出客户端，直接打开原版应用即可停用。需要卸载时移走 ~/Applications/Codex Pulse.app 和项目目录即可，无需清理 Codex 的会话数据。
+自动模式先执行 `npm run auto:disable`。退出客户端，直接打开原版应用即可停用。需要卸载时移走 ~/Applications/Codex Pulse.app 和项目目录即可，无需清理 Codex 的会话数据。
 
 ## 开源许可
 

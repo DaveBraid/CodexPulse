@@ -1,6 +1,6 @@
 {
   "name": "codex-pulse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,9 @@
   "scripts": {
     "start": "node pulse.mjs",
     "test": "node --test tests/*.test.mjs",
-    "install:mac": "node install.mjs"
+    "install:mac": "node install.mjs",
+    "auto:enable": "node auto.mjs enable",
+    "auto:disable": "node auto.mjs disable",
+    "auto:status": "node auto.mjs status"
   }
 }
