@@ -12,7 +12,8 @@ const service = domain + '/' + label
 const root = path.join(os.homedir(), 'Library')
 const plist = path.join(root, 'LaunchAgents', label + '.plist')
 const dir = path.join(root, 'Application Support', 'Codex Pulse')
-const binary = path.join(dir, 'AutoStart')
+const legacy = path.join(dir, 'AutoStart')
+const binary = path.join(dir, 'CodexPulseAutoStart')
 const source = name => fileURLToPath(new URL(name,import.meta.url))
 const loaded = () => spawnSync('/bin/launchctl',['print',service],{stdio:'ignore'}).status === 0
 const stop = () => {
@@ -27,8 +28,8 @@ switch (process.argv[2]) {
     // 编译完成后再替换旧版，用户登录时通过 launchd 启动。
     const tmp = fs.mkdtempSync(path.join(dir,'build-'))
     try {
-      const out = path.join(tmp,'AutoStart')
-      execFileSync('/usr/bin/xcrun',['swiftc','-O',source('./AutoStart.swift'),'-o',out],{stdio:'inherit'})
+      const out = path.join(tmp,'CodexPulseAutoStart')
+      execFileSync('/usr/bin/xcrun',['swiftc','-O',source('./CodexPulseAutoStart.swift'),'-o',out],{stdio:'inherit'})
       const job = { Label:label, ProgramArguments:[binary,target,process.execPath,source('./pulse.mjs')],
         RunAtLoad:true,AbandonProcessGroup:true,KeepAlive:{SuccessfulExit:false},ThrottleInterval:10,LimitLoadToSessionType:'Aqua' }
       const file = path.join(tmp,'agent.plist')
@@ -37,12 +38,14 @@ switch (process.argv[2]) {
       fs.renameSync(out,binary)
       fs.renameSync(file,plist)
       execFileSync('/bin/launchctl',['bootstrap',domain,plist])
+      // 新启动项加载成功后清理旧版程序
+      fs.rmSync(legacy,{force:true})
     } finally {fs.rmSync(tmp,{recursive:true,force:true})}
     break
   }
   case 'disable':
     stop()
-    for(const f of [binary,plist])fs.rmSync(f,{force:true})
+    for(const f of [binary,legacy,plist])fs.rmSync(f,{force:true})
     break
   case 'status': break
   default: throw Error('Use enable, disable or status')
