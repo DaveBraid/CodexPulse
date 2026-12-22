@@ -16,7 +16,7 @@ if (!globalThis.__pulseMounted && !document.getElementById('pulse-rate')) {
       call(method, args) {
         return new Promise((resolve, reject) => {
           const id = ++seq
-          const timeout = setTimeout(() => globalThis.__pulseReply(id, false), 15000)
+          const timeout = setTimeout(() => globalThis.__pulseReply(id, false), method === 'radar' ? 36000 : 15000)
           pending.set(id, { resolve, reject, timeout })
           globalThis.__pulseRead(JSON.stringify({ id, method, args }))
         })
@@ -33,7 +33,7 @@ if (!globalThis.__pulseMounted && !document.getElementById('pulse-rate')) {
       const timer = setInterval(fn, ms)
       dispose.push(() => clearInterval(timer))
     },
-    onScan(fn) {
+    onScan(fn, fields) {
       // 合并流式文本引发的布局更新，限制扫描频率
       let timer
       const observer = new MutationObserver(() => {
@@ -41,13 +41,14 @@ if (!globalThis.__pulseMounted && !document.getElementById('pulse-rate')) {
         timer = setTimeout(() => {
           timer = null
           fn()
-        }, 160)
+        }, fields ? 50 : 160)
       })
       observer.observe(document.documentElement, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['data-app-action-sidebar-thread-active', 'aria-label'],
+        characterData: !!fields,
+        attributeFilter: fields || ['data-app-action-sidebar-thread-active', 'aria-label'],
       })
       dispose.push(() => {
         observer.disconnect()
@@ -57,6 +58,7 @@ if (!globalThis.__pulseMounted && !document.getElementById('pulse-rate')) {
     },
   }
   mountPulse(ctx)
+  mountRadar(ctx)
   globalThis.__pulseMounted = true
   globalThis.__pulseDispose = () => {
     for (const f of dispose.reverse()) f()

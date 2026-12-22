@@ -39,7 +39,13 @@ switch (process.argv[2]) {
       stop()
       fs.renameSync(out,binary)
       fs.renameSync(file,plist)
-      execFileSync('/bin/launchctl',['bootstrap',domain,plist])
+      // 旧服务异步卸载，launchd 可能短暂返回 EIO。只对这个错误有限重试。
+      for (let attempt = 0; ; attempt++) {
+        const result = spawnSync('/bin/launchctl',['bootstrap',domain,plist],{encoding:'utf8'})
+        if (result.status === 0) break
+        if (result.status !== 5 || attempt === 5) throw result.error || Error(result.stderr)
+        await new Promise(resolve => setTimeout(resolve, 300))
+      }
       // 新启动项加载成功后清理旧版程序
       fs.rmSync(legacy,{force:true})
     } finally {fs.rmSync(tmp,{recursive:true,force:true})}

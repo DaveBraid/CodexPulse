@@ -1,10 +1,13 @@
+import { radar } from './backend/radar.mjs'
 import { prepareLauncher } from './build.mjs'
 import fs from 'node:fs'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import createStats from './backend/main.mjs'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { supervise, startupFailed } from './startup.mjs'
 import { Pipe } from './pipe.mjs'
-const source = ['renderer.js', 'bridge.js']
+const source = ['renderer.js', 'radar.js', 'bridge.js']
   .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8'))
   .join('\n')
 const world = 'CodexPulse'
@@ -76,11 +79,11 @@ export async function connect(pipe, ready = () => {}) {
     )
       return
     const { id, method: op, args } = JSON.parse(params.payload)
-    if (!Number.isSafeInteger(id) || !['stats', 'details'].includes(op)) return
+    if (!Number.isSafeInteger(id) || !['stats', 'details', 'radar'].includes(op)) return
     let value = null,
       ok = true
     try {
-      value = p.stats[op](args)
+      value = op === 'radar' ? await radar(args === true) : p.stats[op](args)
     } catch {
       ok = false
     }
@@ -97,35 +100,46 @@ export async function connect(pipe, ready = () => {}) {
   await pipe.call('Target.setDiscoverTargets', { discover: true })
   return pages
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // 启动组件不可用时保留官方客户端入口，避免重复接管。
-  const restore = () => {
-    console.error('Pulse unavailable. Opening the original client.')
-    spawn('/usr/bin/open', [executable().split('/Contents/')[0]], { stdio: 'ignore' })
-  }
+// 客户端退出后再确认一次，避免与更新程序自行重启的实例竞争。
+function running() {
+  const target = executable()
+  const result = spawnSync('/bin/ps', ['-axo', 'comm='], { encoding: 'utf8' })
+  return result.status !== 0 || result.stdout.split('\n').some(line => line.trim() === target)
+}
+
+function attempt() {
+  const started = performance.now()
   let session
   try {
     session = launch()
   } catch (error) {
     console.error(error.message)
-    restore()
-    process.exitCode = 1
+    return true
   }
-  if (session) await run(session)
-}
-async function run({ app, pipe }) {
+  const { app, pipe } = session
   let ready = false
-  app.once('error', restore)
-  app.once('exit', (code) => {
-    if (!ready && (code === 69 || code === 70)) restore()
+  return new Promise(resolve => {
+    app.once('error', () => resolve(true))
+    app.once('exit', (code, signal) => {
+      const elapsed = performance.now() - started
+      // 未挂载就正常退出时不主动重开，由监听器累计连续次数。
+      if (code === 0 && !ready && elapsed < 30000 && process.argv[2] === '--managed')
+        process.exitCode = 76
+      resolve(startupFailed(code, signal, elapsed))
+    })
+    connect(pipe, () => {
+      ready = true
+      console.log('Codex Pulse connected')
+    }).catch(error => {
+      if (!pipe.closed) console.error(error.message)
+    })
   })
-  pipe.on('closed', () => {
-    if (!ready) console.error('Quit the running Codex app first, then launch Codex Pulse.')
-  })
-  await connect(pipe, () => {
-    if (!ready) console.log('Codex Pulse connected')
-    ready = true
-  }).catch((e) => {
-    if (!pipe.closed) console.error(e.message)
-  })
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await supervise(attempt, () => {
+    // 自动模式由监听器负责纯净启动，避免两个入口重复打开应用。
+    if (process.argv[2] === '--managed') process.exitCode = 75
+    else execFileSync('/usr/bin/open', [executable().split('/Contents/')[0], '--args', '--codex-pulse-skip-once'])
+  }, () => sleep(800), running)
 }
